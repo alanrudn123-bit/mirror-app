@@ -1,396 +1,54 @@
 
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Trendlyfy</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:#080808;color:white;font-family:Arial,sans-serif;padding-bottom:85px}
-header{height:65px;padding:0 20px;border-bottom:1px solid #292929;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#080808;z-index:5}
-.logo{font-size:25px;font-weight:900;letter-spacing:-1px}
-.logo span{color:#888}
-main{max-width:650px;margin:auto;padding:22px 15px}
-.page{display:none}.page.active{display:block}
-h1{font-size:32px;margin-bottom:20px}
-h2{margin-bottom:18px}
-input,textarea{width:100%;padding:14px;margin:8px 0;background:#151515;border:1px solid #333;border-radius:12px;color:white;outline:none}
-textarea{resize:vertical;min-height:90px}
-button{cursor:pointer;border:0;border-radius:11px;padding:12px 16px;font-weight:bold}
-.primary{background:white;color:black}
-.secondary{background:#252525;color:white}
-.card,.post{background:#141414;border:1px solid #292929;padding:17px;border-radius:17px;margin:14px 0}
-.post p{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}
-.muted{color:#888;font-size:13px}
-.nav{position:fixed;bottom:0;left:0;right:0;background:#111;border-top:1px solid #292929;display:flex;justify-content:space-around;padding:12px 2px;z-index:10}
-.nav button{background:none;color:#aaa;padding:7px 4px;font-size:11px}
-.nav button span{display:block;font-size:21px;margin-bottom:4px}
-.nav button:active{color:white}
-.stats{display:flex;justify-content:space-around;text-align:center;margin:20px 0}
-.stats strong{display:block;font-size:20px}
-.avatar{width:75px;height:75px;border-radius:50%;background:white;color:black;display:grid;place-items:center;font-size:30px;font-weight:bold;margin:10px auto}
-.hidden{display:none!important}
-.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-video{width:100%;border-radius:12px;margin-top:10px}
-</style>
-</head>
-<body>
-<header>
- <div class="logo">Trend<span>lyfy.</span></div>
- <button class="secondary" onclick="openPage('settings')">⚙</button>
-</header>
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid references auth.users(id) on delete cascade not null,
+  receiver_id uuid references auth.users(id) on delete cascade not null,
+  content text not null,
+  created_at timestamptz default now()
+);
 
-<main>
-<section id="auth" class="page active">
- <h1>Добро пожаловать.</h1>
- <p class="muted">Твоя социальная сеть начинается здесь.</p>
- <div class="card">
-  <h2 id="authTitle">Войти</h2>
-  <input id="email" type="email" placeholder="Email">
-  <input id="password" type="password" placeholder="Пароль">
-  <input id="username" placeholder="Имя пользователя" class="hidden">
-  <button class="primary" style="width:100%" onclick="authenticate()" id="authButton">Войти</button>
-  <p style="margin-top:15px;text-align:center" class="muted">
-   <span id="switchText">Нет аккаунта?</span>
-   <button type="button" onclick="switchAuth()" class="secondary">Создать аккаунт</button>
-  </p>
- </div>
-</section>
+alter table public.messages enable row level security;
 
-<section id="home" class="page">
- <h1>Главная</h1>
- <div class="card">
-  <h3>Что нового?</h3>
-  <textarea id="postText" placeholder="Поделись чем-нибудь..."></textarea>
-  <button class="primary" onclick="createPost()">Опубликовать</button>
- </div>
- <div id="feed"></div>
-</section>
+drop policy if exists "Users read own messages" on public.messages;
+create policy "Users read own messages"
+on public.messages for select
+to authenticated
+using (auth.uid() = sender_id or auth.uid() = receiver_id);
 
-<section id="search" class="page">
- <h1>Поиск</h1>
- <input id="searchInput" placeholder="Найти пользователя">
- <button class="primary" onclick="searchUsers()">Искать</button>
- <div id="searchResults"></div>
-</section>
+drop policy if exists "Users send messages" on public.messages;
+create policy "Users send messages"
+on public.messages for insert
+to authenticated
+with check (auth.uid() = sender_id);
 
-<section id="profile" class="page">
- <h1>Мой профиль</h1>
- <div class="card" style="text-align:center">
-  <div class="avatar" id="avatar">T</div>
-  <h2 id="profileName">Пользователь</h2>
-  <p id="profileBio" class="muted">Описание профиля</p>
-  <div class="stats">
-   <div><strong id="postsCount">0</strong><small>Посты</small></div>
-   <div><strong id="followersCount">0</strong><small>Подписчики</small></div>
-   <div><strong id="followingCount">0</strong><small>Подписки</small></div>
-  </div>
- </div>
- <div class="card">
-  <h3>Редактировать профиль</h3>
-  <input id="editName" placeholder="Имя пользователя">
-  <textarea id="editBio" placeholder="О себе"></textarea>
-  <button class="primary" onclick="saveProfile()">Сохранить</button>
- </div>
- <h2>Мои публикации</h2>
- <div id="myPosts"></div>
-</section>
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete cascade not null,
+  actor_id uuid references auth.users(id) on delete cascade,
+  content text not null,
+  created_at timestamptz default now()
+);
 
-<section id="videos" class="page">
- <h1>Видео</h1>
- <div class="card">
-  <input id="videoFile" type="file" accept="video/*">
-  <button class="primary" onclick="uploadVideo()">Загрузить видео</button>
-  <p class="muted">Для публикации видео нужен Storage bucket videos в Supabase.</p>
- </div>
- <div id="videoFeed"></div>
-</section>
+alter table public.notifications enable row level security;
 
-<section id="notifications" class="page">
- <h1>Уведомления</h1>
- <div id="notificationsList" class="card">Пока нет уведомлений.</div>
-</section>
+drop policy if exists "Read own notifications" on public.notifications;
+create policy "Read own notifications"
+on public.notifications for select
+to authenticated
+using (auth.uid() = user_id);
 
-<section id="chat" class="page">
- <h1>Сообщения</h1>
- <p class="muted">Найди пользователя через поиск, чтобы начать общение.</p>
- <div id="chatList"></div>
- <div class="card">
-  <input id="chatUser" placeholder="ID пользователя для переписки">
-  <div id="messages"></div>
-  <input id="messageText" placeholder="Сообщение">
-  <button class="primary" onclick="sendMessage()">Отправить</button>
- </div>
-</section>
+insert into storage.buckets (id, name, public)
+values ('videos', 'videos', true)
+on conflict (id) do nothing;
 
-<section id="settings" class="page">
- <h1>Настройки</h1>
- <div class="card">
-  <p>Аккаунт Trendlyfy</p>
-  <p id="accountEmail" class="muted"></p>
-  <button class="secondary" onclick="logout()">Выйти из аккаунта</button>
- </div>
-</section>
-</main>
+drop policy if exists "Users upload videos" on storage.objects;
+create policy "Users upload videos"
+on storage.objects for insert
+to authenticated
+with check (bucket_id = 'videos' and (storage.foldername(name))[1] = auth.uid()::text);
 
-<nav class="nav hidden" id="navigation">
- <button onclick="openPage('home')"><span>⌂</span>Главная</button>
- <button onclick="openPage('search')"><span>⌕</span>Поиск</button>
- <button onclick="openPage('videos')"><span>▷</span>Видео</button>
- <button onclick="openPage('chat')"><span>✉</span>Чат</button>
- <button onclick="openPage('profile')"><span>◉</span>Профиль</button>
-</nav>
-
-<script>
-const SUPABASE_URL = "ВСТАВЬ_PROJECT_URL";
-const SUPABASE_KEY = "ВСТАВЬ_PUBLISHABLE_KEY";
-const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-
-let user=null;
-let registering=false;
-
-function openPage(id){
- document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
- document.getElementById(id).classList.add('active');
- if(id==='home')loadPosts();
- if(id==='profile')loadProfile();
- if(id==='notifications')loadNotifications();
- if(id==='chat')loadMessages();
-}
-
-function switchAuth(){
- registering=!registering;
- document.getElementById('authTitle').textContent=registering?'Регистрация':'Войти';
- document.getElementById('authButton').textContent=registering?'Создать аккаунт':'Войти';
- document.getElementById('username').classList.toggle('hidden',!registering);
- document.getElementById('switchText').textContent=registering?'Уже есть аккаунт?':'Нет аккаунта?';
- document.querySelector('#switchText + a').textContent=registering?'Войти':'Создать аккаунт';
-}
-
-async function authenticate(){
- const email=document.getElementById('email').value.trim();
- const password=document.getElementById('password').value;
- const username=document.getElementById('username').value.trim();
-
- if(!email||!password)return alert('Заполни email и пароль');
- if(registering){
-  if(!username)return alert('Введи имя пользователя');
-  const {data,error}=await db.auth.signUp({email,password});
-  if(error)return alert(error.message);
-  if(data.user){
-   const {error:e}=await db.from('profiles').insert({id:data.user.id,username,bio:''});
-   if(e)return alert('Аккаунт создан, но профиль не сохранён: '+e.message);
-  }
-  alert('Регистрация отправлена. Если включено подтверждение email, подтверди адрес.');
-  await checkUser();
- }else{
-  const {error}=await db.auth.signInWithPassword({email,password});
-  if(error)return alert(error.message);
-  await checkUser();
- }
-}
-
-async function checkUser(){
- const {data}=await db.auth.getUser();
- user=data.user;
- if(user){
-  document.getElementById('navigation').classList.remove('hidden');
-  document.getElementById('accountEmail').textContent=user.email||'';
-  openPage('home');
- }else{
-  document.getElementById('navigation').classList.add('hidden');
-  openPage('auth');
- }
-}
-
-async function logout(){
- await db.auth.signOut();
- user=null;
- document.getElementById('navigation').classList.add('hidden');
- openPage('auth');
-}
-
-async function createPost(){
- if(!user)return alert('Войди в аккаунт');
- const content=document.getElementById('postText').value.trim();
- if(!content)return alert('Напиши публикацию');
- const {error}=await db.from('posts').insert({user_id:user.id,content});
- if(error)return alert(error.message);
- document.getElementById('postText').value='';
- loadPosts();
-}
-
-async function loadPosts(){
- const feed=document.getElementById('feed');
- feed.textContent='Загрузка...';
- const {data,error}=await db.from('posts').select('*').order('created_at',{ascending:false});
- if(error){feed.textContent=error.message;return}
- feed.innerHTML='';
- for(const post of data){
-  const card=document.createElement('article');
-  card.className='post';
-  const author=document.createElement('b');
-  author.textContent='Trendlyfy пользователь';
-  const body=document.createElement('p');
-  body.textContent=post.content||'';
-  const date=document.createElement('small');
-  date.className='muted';
-  date.textContent=post.created_at?new Date(post.created_at).toLocaleString():'';
-  const actions=document.createElement('div');
-  actions.className='actions';
-  const like=document.createElement('button');
-  like.className='secondary';
-  like.textContent='♡ Лайк';
-  like.onclick=()=>toggleLike(post.id,like);
-  const comment=document.createElement('button');
-  comment.className='secondary';
-  comment.textContent='Комментарии';
-  comment.onclick=()=>showComments(post.id);
-  actions.append(like,comment);
-  card.append(author,body,date,actions);
-  feed.append(card);
- }
-}
-
-async function toggleLike(postId,button){
- if(!user)return alert('Войди в аккаунт');
- const {data,error}=await db.from('likes').select('id').eq('post_id',postId).eq('user_id',user.id);
- if(error)return alert(error.message);
- if(data.length){
-  const {error:e}=await db.from('likes').delete().eq('post_id',postId).eq('user_id',user.id);
-  if(e)return alert(e.message);
-  button.textContent='♡ Лайк';
- }else{
-  const {error:e}=await db.from('likes').insert({post_id:postId,user_id:user.id});
-  if(e)return alert(e.message);
-  button.textContent='♥ Вы поставили лайк';
- }
-}
-
-async function showComments(postId){
- const value=prompt('Напиши комментарий:');
- if(!value||!user)return;
- const {error}=await db.from('comments').insert({post_id:postId,user_id:user.id,content:value});
- if(error)return alert(error.message);
- alert('Комментарий добавлен');
-}
-
-async function loadProfile(){
- if(!user)return;
- const {data,error}=await db.from('profiles').select('*').eq('id',user.id).single();
- if(error){alert(error.message);return}
- document.getElementById('profileName').textContent=data.username||'Пользователь';
- document.getElementById('avatar').textContent=(data.username||'T')[0].toUpperCase();
- document.getElementById('profileBio').textContent=data.bio||'Без описания';
- document.getElementById('editName').value=data.username||'';
- document.getElementById('editBio').value=data.bio||'';
- document.getElementById('postsCount').textContent=await countRows('posts','user_id');
- document.getElementById('followersCount').textContent=await countRows('follows','following_id');
- document.getElementById('followingCount').textContent=await countRows('follows','follower_id');
- const {data:posts}=await db.from('posts').select('*').eq('user_id',user.id).order('created_at',{ascending:false});
- const box=document.getElementById('myPosts');box.innerHTML='';
- (posts||[]).forEach(p=>{const el=document.createElement('div');el.className='post';el.textContent=p.content;box.append(el)});
-}
-
-async function countRows(table,column){
- const {count}=await db.from(table).select('*',{count:'exact',head:true}).eq(column,user.id);
- return count||0;
-}
-
-async function saveProfile(){
- const username=document.getElementById('editName').value.trim();
- const bio=document.getElementById('editBio').value.trim();
- if(!username)return alert('Введи имя');
- const {error}=await db.from('profiles').update({username,bio}).eq('id',user.id);
- if(error)return alert(error.message);
- alert('Профиль сохранён');
- loadProfile();
-}
-
-async function searchUsers(){
- const q=document.getElementById('searchInput').value.trim();
- const box=document.getElementById('searchResults');
- if(!q)return;
- const {data,error}=await db.from('profiles').select('id,username,bio').ilike('username','%'+q+'%').limit(20);
- if(error){box.textContent=error.message;return}
- box.innerHTML='';
- data.forEach(u=>{
-  if(u.id===user?.id)return;
-  const el=document.createElement('div');el.className='post';
-  const name=document.createElement('b');name.textContent=u.username||'Пользователь';
-  const bio=document.createElement('p');bio.textContent=u.bio||'';
-  const btn=document.createElement('button');btn.className='primary';btn.textContent='Подписаться';
-  btn.onclick=()=>followUser(u.id,btn);
-  el.append(name,bio,btn);box.append(el);
- });
- if(!box.children.length)box.textContent='Никого не нашли';
-}
-
-async function followUser(id,button){
- if(!user)return alert('Войди в аккаунт');
- const {error}=await db.from('follows').insert({follower_id:user.id,following_id:id});
- if(error)return alert(error.message);
- button.textContent='Вы подписаны';button.disabled=true;
-}
-
-async function uploadVideo(){
- if(!user)return alert('Войди в аккаунт');
- const file=document.getElementById('videoFile').files[0];
- if(!file)return alert('Выбери видео');
- const path=user.id+'/'+Date.now()+'_'+file.name;
- const {error}=await db.storage.from('videos').upload(path,file);
- if(error)return alert(error.message);
- const {data}=db.storage.from('videos').getPublicUrl(path);
- const video=document.createElement('video');
- video.src=data.publicUrl;video.controls=true;video.playsInline=true;
- const box=document.getElementById('videoFeed');box.prepend(video);
-}
-
-async function sendMessage(){
- if(!user)return alert('Войди в аккаунт');
- const receiver=document.getElementById('chatUser').value.trim();
- const content=document.getElementById('messageText').value.trim();
- if(!receiver||!content)return alert('Введи ID пользователя и сообщение');
- const {error}=await db.from('messages').insert({
-  sender_id:user.id,receiver_id:receiver,content
- });
- if(error)return alert('Для чата нужна таблица messages в Supabase: '+error.message);
- document.getElementById('messageText').value='';
- loadMessages();
-}
-
-async function loadMessages(){
- if(!user)return;
- const receiver=document.getElementById('chatUser').value.trim();
- const box=document.getElementById('messages');
- if(!receiver){box.textContent='Введи ID собеседника';return}
- const {data,error}=await db.from('messages').select('*')
- .or('and(sender_id.eq.'+user.id+',receiver_id.eq.'+receiver+'),and(sender_id.eq.'+receiver+',receiver_id.eq.'+user.id+')')
- .order('created_at');
- if(error){box.textContent='Чат ещё не настроен в базе данных.';return}
- box.innerHTML='';
- (data||[]).forEach(m=>{
-  const el=document.createElement('p');
-  el.textContent=(m.sender_id===user.id?'Вы: ':'Собеседник: ')+m.content;
-  box.append(el);
- });
-}
-
-async function loadNotifications(){
- const box=document.getElementById('notificationsList');
- box.textContent='Пока нет уведомлений.';
-}
-
-db.auth.onAuthStateChange((event,session)=>{
- user=session?.user||null;
- document.getElementById('navigation').classList.toggle('hidden',!user);
- if(user)openPage('home');
- else openPage('auth');
-});
-
-checkUser();
-</script>
-</body>
-</html>
+drop policy if exists "Videos are public" on storage.objects;
+create policy "Videos are public"
+on storage.objects for select
+to public
+using (bucket_id = 'videos');
