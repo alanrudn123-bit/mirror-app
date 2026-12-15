@@ -1,86 +1,75 @@
-
-"use strict";
-
-/* TRENDIFY — Profile module */
-
-const TrendifyProfile = {
-  data: {
-    name: "Пользователь",
-    username: "@user",
-    bio: "Добро пожаловать в TRENDIFY!",
-    avatar: "👤"
-  },
-
-  init() {
-    this.load();
-    this.render();
-    this.bind();
-  },
-
-  load() {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("trendify_profile_v2")
-      );
-
-      if (saved) {
-        this.data = { ...this.data, ...saved };
-      }
-    } catch (error) {
-      console.error("Profile loading error:", error);
-    }
-  },
-
-  save() {
-    localStorage.setItem(
-      "trendify_profile_v2",
-      JSON.stringify(this.data)
-    );
-  },
-
-  update(values) {
-    this.data = { ...this.data, ...values };
-    this.save();
-    this.render();
-  },
-
-  render() {
-    const name = document.getElementById("profileName");
-    const bio = document.getElementById("profileBio");
-    const username = document.getElementById("profileUsername");
-    const avatar = document.getElementById("profileAvatar");
-
-    if (name) name.textContent = this.data.name;
-    if (bio) bio.textContent = this.data.bio;
-    if (username) username.textContent = this.data.username;
-    if (avatar) avatar.textContent = this.data.avatar;
-  },
-
-  bind() {
-    const form = document.getElementById("profileForm");
-
-    if (!form) return;
-
-    form.addEventListener("submit", event => {
-      event.preventDefault();
-
-      const name = document.getElementById("editName");
-      const username = document.getElementById("editUsername");
-      const bio = document.getElementById("editBio");
-
-      this.update({
-        name: name?.value.trim() || "Пользователь",
-        username: username?.value.trim() || "@user",
-        bio: bio?.value.trim() || ""
-      });
-
-      window.Trendify?.notify("Профиль обновлён!");
-    });
+async function saveProfile() {
+  if (!currentUser) {
+    alert("Сначала войди в аккаунт");
+    return;
   }
-};
 
-window.TrendifyProfile = TrendifyProfile;
+  const username = document.getElementById("usernameInput").value.trim();
+  const bio = document.getElementById("bioInput").value.trim();
 
-document.addEventListener("DOMContentLoaded", () => {
-  TrendifyProfile.init();
-});
+  if (!username) {
+    alert("Введи имя пользователя");
+    return;
+  }
+
+  const { error } = await supabaseClient
+    .from("profiles")
+    .update({ username, bio })
+    .eq("id", currentUser.id);
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  alert("Профиль сохранён!");
+  await loadProfile();
+}
+
+async function loadProfile() {
+  if (!currentUser) return;
+
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("*")
+    .eq("id", currentUser.id)
+    .single();
+
+  if (error || !data) return;
+
+  const name = document.getElementById("profileName");
+  const avatar = document.getElementById("profileAvatar");
+  const bio = document.getElementById("profileBio");
+  const username = document.getElementById("usernameInput");
+  const bioInput = document.getElementById("bioInput");
+
+  if (name) name.textContent = data.username || "Пользователь";
+  if (avatar) avatar.textContent = (data.username || "T")[0].toUpperCase();
+  if (bio) bio.textContent = data.bio || "Пока нет описания";
+  if (username) username.value = data.username || "";
+  if (bioInput) bioInput.value = data.bio || "";
+
+  const { count: posts } = await supabaseClient
+    .from("posts")
+    .select("*", { count: "exact", head: true })
+    .eq("user_id", currentUser.id);
+
+  const { count: followers } = await supabaseClient
+    .from("follows")
+    .select("*", { count: "exact", head: true })
+    .eq("following_id", currentUser.id);
+
+  const { count: following } = await supabaseClient
+    .from("follows")
+    .select("*", { count: "exact", head: true })
+    .eq("follower_id", currentUser.id);
+
+  const postsCount = document.getElementById("postsCount");
+  const followersCount = document.getElementById("followersCount");
+  const followingCount = document.getElementById("followingCount");
+
+  if (postsCount) postsCount.textContent = posts || 0;
+  if (followersCount) followersCount.textContent = followers || 0;
+  if (followingCount) followingCount.textContent = following || 0;
+}
+
