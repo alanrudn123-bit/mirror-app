@@ -1,0 +1,308 @@
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090910">
+<title>TRENDIFY</title>
+<style>
+:root {
+  --bg:#090910; --panel:#13131e; --card:#191927;
+  --text:#f7f7ff; --muted:#9292a8; --accent:#a855f7;
+  --pink:#ec4899; --line:#29293b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+font-family:Arial,sans-serif;padding-bottom:78px}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+header{height:65px;display:flex;align-items:center;justify-content:space-between;
+padding:0 17px;background:#10101a;border-bottom:1px solid var(--line);
+position:sticky;top:0;z-index:5}
+.logo{font-size:24px;font-weight:900;letter-spacing:-1px;
+background:linear-gradient(90deg,#a855f7,#ec4899);
+-webkit-background-clip:text;color:transparent}
+.header-actions{display:flex;gap:10px}
+.circle{width:39px;height:39px;border:0;border-radius:50%;
+background:var(--card);color:white;font-size:19px}
+main{max-width:650px;margin:auto;padding:15px}
+.page{display:none}.page.active{display:block}
+h2{font-size:22px;margin:12px 0 17px}
+.muted{color:var(--muted)}
+.stories{display:flex;gap:15px;overflow-x:auto;padding:5px 0 18px}
+.story{min-width:65px;text-align:center;font-size:12px}
+.story-ring{width:61px;height:61px;border-radius:50%;padding:3px;
+background:linear-gradient(45deg,#f97316,#ec4899,#a855f7)}
+.story-ring div{height:100%;border-radius:50%;background:#252538;
+display:grid;place-items:center;font-size:25px;border:3px solid var(--bg)}
+.post,.panel{background:var(--panel);border:1px solid var(--line);
+border-radius:17px;margin-bottom:16px;overflow:hidden}
+.post-head{display:flex;align-items:center;gap:10px;padding:13px}
+.avatar{width:39px;height:39px;border-radius:50%;background:linear-gradient(45deg,#9333ea,#ec4899);
+display:grid;place-items:center;font-weight:bold}
+.post-name{font-weight:bold;font-size:14px}
+.post-image{width:100%;aspect-ratio:1.2;display:grid;place-items:center;
+font-size:65px;background:linear-gradient(135deg,#25133d,#42205e,#15152b)}
+.post-actions{display:flex;gap:17px;padding:12px 14px}
+.action{background:none;border:0;color:white;font-size:23px}
+.post-info{padding:0 14px 15px;font-size:14px}
+.caption{margin-top:8px;line-height:1.5}
+.create-box{background:var(--panel);border:1px solid var(--line);
+border-radius:17px;padding:15px;margin-bottom:18px}
+textarea,input{width:100%;background:#202031;border:1px solid var(--line);
+color:white;border-radius:11px;padding:12px;outline:none;margin:7px 0}
+textarea{resize:vertical;min-height:75px}
+.primary{border:0;border-radius:11px;padding:11px 17px;
+background:linear-gradient(90deg,#9333ea,#db2777);color:white;font-weight:bold}
+.secondary{border:1px solid var(--line);border-radius:10px;
+background:#222235;color:white;padding:9px 13px}
+.bottom{position:fixed;bottom:0;left:0;right:0;height:68px;
+background:#11111c;border-top:1px solid var(--line);
+display:flex;justify-content:space-around;align-items:center;z-index:10}
+.nav{border:0;background:none;color:var(--muted);font-size:21px;
+display:flex;flex-direction:column;align-items:center;gap:3px}
+.nav span{font-size:10px}
+.nav.active{color:#d18aff}
+.video-card{height:480px;border-radius:18px;margin-bottom:16px;
+position:relative;overflow:hidden;background:linear-gradient(145deg,#31134c,#17172c,#4b174d);
+display:flex;align-items:center;justify-content:center}
+.video-play{font-size:65px;opacity:.9}
+.video-details{position:absolute;bottom:17px;left:15px;right:15px}
+.video-details button{background:#ffffff20;color:white;border:0;
+padding:9px 12px;border-radius:10px}
+.friend{display:flex;align-items:center;gap:12px;padding:13px;
+border-bottom:1px solid var(--line)}
+.friend:last-child{border:0}
+.friend .primary{margin-left:auto}
+.chat-row{padding:15px;border-bottom:1px solid var(--line);
+display:flex;gap:12px;align-items:center}
+.channel{padding:15px;border-bottom:1px solid var(--line)}
+.profile-top{text-align:center;padding:25px 10px}
+.big-avatar{width:90px;height:90px;border-radius:50%;margin:auto;
+background:linear-gradient(45deg,#9333ea,#ec4899);
+display:grid;place-items:center;font-size:35px}
+.stats{display:flex;justify-content:center;gap:30px;margin:20px 0}
+.stat b{display:block;font-size:19px}
+.grid-posts{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.grid-posts div{aspect-ratio:1;background:linear-gradient(135deg,#27133f,#51316a);
+display:grid;place-items:center;font-size:30px}
+.empty{text-align:center;padding:35px 10px;color:var(--muted)}
+#toast{position:fixed;bottom:82px;left:50%;transform:translateX(-50%);
+background:#29293b;padding:12px 18px;border-radius:12px;
+display:none;z-index:20;white-space:nowrap}
+@media(min-width:700px){body{padding-bottom:0}.bottom{max-width:650px;
+left:50%;transform:translateX(-50%);border-radius:15px 15px 0 0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">TRENDIFY</div>
+  <div class="header-actions">
+    <button class="circle" onclick="showPage('search')">⌕</button>
+    <button class="circle" onclick="showPage('messages')">✉</button>
+  </div>
+</header>
+
+<main>
+<section id="home" class="page active">
+  <h2>Лента</h2>
+  <div class="stories" id="stories">
+    <div class="story"><div class="story-ring"><div>＋</div></div>Ваша история</div>
+    <div class="story"><div class="story-ring"><div>😎</div></div>Alex</div>
+    <div class="story"><div class="story-ring"><div>🎧</div></div>Music</div>
+    <div class="story"><div class="story-ring"><div>🌙</div></div>Night</div>
+    <div class="story"><div class="story-ring"><div>⚡</div></div>Trend</div>
+  </div>
+  <div class="create-box">
+    <b>Что нового?</b>
+    <textarea id="postText" placeholder="Поделись чем-нибудь..."></textarea>
+    <button class="primary" onclick="createPost()">＋ Опубликовать</button>
+  </div>
+  <div id="feed"></div>
+</section>
+
+<section id="videos" class="page">
+  <h2>Короткие видео</h2>
+  <div class="video-card">
+    <div class="video-play">▶</div>
+    <div class="video-details">
+      <b>@trendify</b>
+      <p>Добро пожаловать в TRENDIFY! ✨</p>
+      <button onclick="likeVideo(this)">♡ Нравится</button>
+    </div>
+  </div>
+  <div class="empty">Здесь появятся твои видео.</div>
+</section>
+
+<section id="search" class="page">
+  <h2>Поиск</h2>
+  <input id="searchInput" placeholder="Найти людей и публикации..." oninput="searchContent()">
+  <div id="searchResults" class="panel"></div>
+</section>
+
+<section id="friends" class="page">
+  <h2>Друзья</h2>
+  <div class="panel">
+    <div class="friend"><div class="avatar">A</div><div><b>Alex</b><br><small class="muted">@alex</small></div><button class="primary" onclick="addFriend(this)">＋ Добавить</button></div>
+    <div class="friend"><div class="avatar">M</div><div><b>Max</b><br><small class="muted">@max</small></div><button class="primary" onclick="addFriend(this)">＋ Добавить</button></div>
+    <div class="friend"><div class="avatar">S</div><div><b>Sofia</b><br><small class="muted">@sofia</small></div><button class="primary" onclick="addFriend(this)">＋ Добавить</button></div>
+  </div>
+</section>
+
+<section id="messages" class="page">
+  <h2>Сообщения</h2>
+  <div class="panel">
+    <div class="chat-row"><div class="avatar">A</div><div><b>Alex</b><br><small class="muted">Нажми, чтобы открыть чат</small></div><button class="secondary" onclick="openChat('Alex')">Открыть</button></div>
+    <div class="chat-row"><div class="avatar">M</div><div><b>Max</b><br><small class="muted">Начать переписку</small></div><button class="secondary" onclick="openChat('Max')">Открыть</button></div>
+  </div>
+  <div id="chatArea"></div>
+</section>
+
+<section id="channels" class="page">
+  <h2>Каналы</h2>
+  <div class="panel">
+    <div class="channel"><b>🚀 TRENDIFY NEWS</b><p class="muted">Новости платформы</p><button class="primary" onclick="subscribe(this)">Подписаться</button></div>
+    <div class="channel"><b>🎮 GAMING ZONE</b><p class="muted">Игры и развлечения</p><button class="primary" onclick="subscribe(this)">Подписаться</button></div>
+    <div class="channel"><b>🎵 MUSIC WORLD</b><p class="muted">Музыка каждый день</p><button class="primary" onclick="subscribe(this)">Подписаться</button></div>
+  </div>
+</section>
+
+<section id="profile" class="page">
+  <h2>Мой профиль</h2>
+  <div class="panel profile-top">
+    <div class="big-avatar">👤</div>
+    <h2 id="profileName">Пользователь</h2>
+    <p class="muted" id="profileBio">Добро пожаловать в мой профиль!</p>
+    <div class="stats">
+      <div class="stat"><b id="postCount">0</b><small>Посты</small></div>
+      <div class="stat"><b id="friendCount">0</b><small>Друзья</small></div>
+      <div class="stat"><b>0</b><small>Подписчики</small></div>
+    </div>
+  </div>
+  <div class="create-box">
+    <b>Настройки профиля</b>
+    <input id="nameInput" placeholder="Твоё имя">
+    <textarea id="bioInput" placeholder="О себе"></textarea>
+    <button class="primary" onclick="saveProfile()">Сохранить профиль</button>
+  </div>
+  <h2>Мои публикации</h2>
+  <div class="grid-posts" id="myPosts"></div>
+</section>
+</main>
+
+<nav class="bottom">
+  <button class="nav active" data-page="home" onclick="showPage('home')">⌂<span>Главная</span></button>
+  <button class="nav" data-page="videos" onclick="showPage('videos')">▷<span>Видео</span></button>
+  <button class="nav" data-page="friends" onclick="showPage('friends')">♧<span>Друзья</span></button>
+  <button class="nav" data-page="channels" onclick="showPage('channels')">▤<span>Каналы</span></button>
+  <button class="nav" data-page="profile" onclick="showPage('profile')">◉<span>Профиль</span></button>
+</nav>
+<div id="toast"></div>
+
+<script>
+const getData=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
+let posts=getData('trendify_posts',[]);
+let friends=getData('trendify_friends',[]);
+let profile=getData('trendify_profile',{name:'Пользователь',bio:'Добро пожаловать в мой профиль!'});
+function save(){
+ localStorage.setItem('trendify_posts',JSON.stringify(posts));
+ localStorage.setItem('trendify_friends',JSON.stringify(friends));
+ localStorage.setItem('trendify_profile',JSON.stringify(profile));
+}
+function toast(message){
+ const el=document.getElementById('toast');el.textContent=message;
+ el.style.display='block';setTimeout(()=>el.style.display='none',2200);
+}
+function showPage(id){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+ document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
+ if(id==='profile')renderProfile();
+ window.scrollTo(0,0);
+}
+function createPost(){
+ const input=document.getElementById('postText');
+ const text=input.value.trim();
+ if(!text){toast('Напиши что-нибудь!');return}
+ posts.unshift({id:Date.now(),text,likes:0});
+ save();input.value='';renderFeed();renderProfile();toast('Публикация создана!');
+}
+function renderFeed(){
+ const feed=document.getElementById('feed');
+ feed.innerHTML=posts.map(p=>`
+ <article class="post">
+ <div class="post-head"><div class="avatar">Я</div><div><div class="post-name">${escapeHTML(profile.name)}</div><small class="muted">Только что</small></div></div>
+ <div class="post-info"><div class="caption">${escapeHTML(p.text)}</div></div>
+ <div class="post-actions"><button class="action" onclick="likePost(${p.id})">♡</button><button class="action" onclick="sharePost(${p.id})">↗</button></div>
+ <div class="post-info"><b>${p.likes} отметок нравится</b></div>
+ </article>`).join('')||'<div class="empty">Пока нет публикаций. Создай первую! ✨</div>';
+}
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function likePost(id){
+ const p=posts.find(x=>x.id===id);if(!p)return;
+ p.likes++;save();renderFeed();
+}
+function sharePost(id){
+ const p=posts.find(x=>x.id===id);if(!p)return;
+ if(navigator.share)navigator.share({title:'TRENDIFY',text:p.text}).catch(()=>{});
+ else if(navigator.clipboard)navigator.clipboard.writeText(p.text).then(()=>toast('Текст скопирован'));
+ else toast('Поделиться пока недоступно');
+}
+function renderProfile(){
+ document.getElementById('profileName').textContent=profile.name;
+ document.getElementById('profileBio').textContent=profile.bio;
+ document.getElementById('postCount').textContent=posts.length;
+ document.getElementById('friendCount').textContent=friends.length;
+ document.getElementById('nameInput').value=profile.name;
+ document.getElementById('bioInput').value=profile.bio;
+ document.getElementById('myPosts').innerHTML=posts.map(p=>`<div title="${escapeHTML(p.text)}">✦</div>`).join('');
+}
+function saveProfile(){
+ profile.name=document.getElementById('nameInput').value.trim()||'Пользователь';
+ profile.bio=document.getElementById('bioInput').value.trim();
+ save();renderProfile();renderFeed();toast('Профиль сохранён!');
+}
+function addFriend(button){
+ const name=button.parentElement.querySelector('b').textContent;
+ if(friends.includes(name)){toast('Уже в друзьях');return}
+ friends.push(name);save();button.textContent='✓ Добавлен';renderProfile();
+}
+function subscribe(button){
+ button.textContent=button.textContent==='Подписаться'?'✓ Вы подписаны':'Подписаться';
+}
+function likeVideo(button){
+ button.textContent=button.textContent.includes('Нравится')?'♥ Понравилось':'♡ Нравится';
+}
+function openChat(name){
+ const area=document.getElementById('chatArea');
+ area.innerHTML=`<div class="panel" style="padding:15px">
+ <h3>Чат с ${escapeHTML(name)}</h3>
+ <div id="chatMessages" style="min-height:80px"></div>
+ <input id="chatInput" placeholder="Напиши сообщение...">
+ <button class="primary" onclick="sendMessage()">Отправить</button>
+ </div>`;
+}
+function sendMessage(){
+ const input=document.getElementById('chatInput');
+ if(!input.value.trim())return;
+ const box=document.getElementById('chatMessages');
+ const msg=document.createElement('p');msg.textContent='Вы: '+input.value;
+ box.appendChild(msg);input.value='';
+}
+function searchContent(){
+ const q=document.getElementById('searchInput').value.toLowerCase();
+ const results=document.getElementById('searchResults');
+ const found=posts.filter(p=>p.text.toLowerCase().includes(q));
+ results.innerHTML=found.map(p=>`<div class="channel">${escapeHTML(p.text)}</div>`).join('')||'<div class="empty">Ничего не найдено</div>';
+}
+renderFeed();renderProfile();
+</script>
+</body>
+  <link rel="stylesheet" href="style.css">
+
+<script src="app.js"></script>
+<script src="videos.js"></script>
+<script src="chat.js"></script>
+<script src="friends.js"></script>
+<script src="profile.js"></script>
