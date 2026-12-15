@@ -1,1 +1,1 @@
-# mirror-app
+# TRENDIFY
